@@ -1,0 +1,52 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: zadachki-db
+    environment:
+      POSTGRES_DB: ${DB_NAME:-zadachki}
+      POSTGRES_USER: ${DB_USER:-zadachki}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-zadachki}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-zadachki} -d ${DB_NAME:-zadachki}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    ports:
+      - "${DB_PORT_EXPOSED:-5433}:5432"
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    container_name: zadachki-backend
+    environment:
+      DEBUG: ${DEBUG:-1}
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-key-change-me}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
+      DB_NAME: ${DB_NAME:-zadachki}
+      DB_USER: ${DB_USER:-zadachki}
+      DB_PASSWORD: ${DB_PASSWORD:-zadachki}
+      DB_HOST: db
+      DB_PORT: 5432
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173}
+      SEED_ON_START: ${SEED_ON_START:-1}
+      TZ: ${TZ:-Europe/Moscow}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: zadachki-frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
